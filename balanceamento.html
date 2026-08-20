@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Desafio de Balanceamento Químico</title>
+    <style>
+        :root {
+            --primary: #4a90e2;
+            --success: #2ecc71;
+            --danger: #e74c3c;
+            --bg: #f5f7fa;
+            --card-bg: #ffffff;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: #333;
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        h1 {
+            color: #2c3e50;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        p.instrucoes {
+            color: #666;
+            margin-bottom: 25px;
+            text-align: center;
+            max-width: 600px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 700px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 25px;
+            margin-bottom: 20px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05);
+            border: 2px solid #e1e8ed;
+            transition: all 0.3s ease;
+        }
+
+        .card.locked {
+            opacity: 0.5;
+            pointer-events: none;
+            filter: grayscale(80%);
+            background: #f8f9fa;
+        }
+
+        .card.active {
+            border-color: var(--primary);
+            box-shadow: 0 6px 20px rgba(74, 144, 226, 0.15);
+        }
+
+        .card.solved {
+            border-color: var(--success);
+            background-color: #f0fff4;
+        }
+
+        .card-header {
+            font-weight: bold;
+            color: #7f8c8d;
+            margin-bottom: 15px;
+            text-transform: uppercase;
+            font-size: 0.85em;
+            letter-spacing: 1px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .equacao {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 1.25em;
+            font-weight: 600;
+            margin: 20px 0;
+        }
+
+        .coef-input {
+            width: 45px;
+            height: 45px;
+            border: 2px solid #cbd5e1;
+            border-radius: 8px;
+            text-align: center;
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #1e293b;
+            background: #fff;
+            transition: border-color 0.2s;
+        }
+
+        .coef-input:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(74, 144, 226, 0.2);
+        }
+
+        .coef-input:disabled {
+            background-color: #e2e8f0;
+            border-color: #cbd5e1;
+            color: #475569;
+        }
+
+        .sub {
+            font-size: 0.75em;
+            vertical-align: sub;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background-color: #357abd;
+        }
+
+        .feedback {
+            font-size: 0.9em;
+            font-weight: 600;
+            margin-top: 10px;
+            text-align: center;
+            min-height: 20px;
+        }
+
+        .feedback.error { color: var(--danger); }
+        .feedback.success { color: var(--success); }
+
+        .fase-bloqueada-msg {
+            text-align: center;
+            color: #94a3b8;
+            font-style: italic;
+            font-size: 0.9em;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Método das Tentativas</h1>
+    <p class="instrucoes">Insira os coeficientes estequiométricos nos quadriláteros para balancear as reações químicas. Acerte a questão atual para liberar a próxima!</p>
+
+    <div class="container" id="questoes-container"></div>
+
+    <script>
+        // Dados das 10 equações químicas e suas respostas (coeficientes corretos)
+        const equacoesData = [
+            {
+                // H2 + O2 -> H2O
+                reagentes: ["H₂", "O₂"],
+                produtos: ["H₂O"],
+                resposta: [2, 1, 2]
+            },
+            {
+                // N2 + H2 -> NH3
+                reagentes: ["N₂", "H₂"],
+                produtos: ["NH₃"],
+                resposta: [1, 3, 2]
+            },
+            {
+                // CH4 + O2 -> CO2 + H2O
+                reagentes: ["CH₄", "O₂"],
+                produtos: ["CO₂", "H₂O"],
+                resposta: [1, 2, 1, 2]
+            },
+            {
+                // Na + Cl2 -> NaCl
+                reagentes: ["Na", "Cl₂"],
+                produtos: ["NaCl"],
+                resposta: [2, 1, 2]
+            },
+            {
+                // KClO3 -> KCl + O2
+                reagentes: ["KClO₃"],
+                produtos: ["KCl", "O₂"],
+                resposta: [2, 2, 3]
+            },
+            {
+                // Fe + O2 -> Fe2O3
+                reagentes: ["Fe", "O₂"],
+                produtos: ["Fe₂O₃"],
+                resposta: [4, 3, 2]
+            },
+            {
+                // C3H8 + O2 -> CO2 + H2O
+                reagentes: ["C₃H₈", "O₂"],
+                produtos: ["CO₂", "H₂O"],
+                resposta: [1, 5, 3, 4]
+            },
+            {
+                // Al + HCl -> AlCl3 + H2
+                reagentes: ["Al", "HCl"],
+                produtos: ["AlCl₃", "H₂"],
+                resposta: [2, 6, 2, 3]
+            },
+            {
+                // C2H6O + O2 -> CO2 + H2O
+                reagentes: ["C₂H₆O", "O₂"],
+                produtos: ["CO₂", "H₂O"],
+                resposta: [1, 3, 2, 3]
+            },
+            {
+                // NaOH + H2SO4 -> Na2SO4 + H2O
+                reagentes: ["NaOH", "H₂SO₄"],
+                produtos: ["Na₂SO₄", "H₂O"],
+                resposta: [2, 1, 1, 2]
+            }
+        ];
+
+        let questaoAtual = 0;
+
+        function renderizarQuestoes() {
+            const container = document.getElementById("questoes-container");
+            container.innerHTML = "";
+
+            equacoesData.forEach((eq, index) => {
+                const card = document.createElement("div");
+                card.className = `card ${index === 0 ? 'active' : 'locked'}`;
+                card.id = `card-${index}`;
+
+                let htmlContent = `
+                    <div class="card-header">
+                        <span>Questão ${index + 1} de 10</span>
+                        <span id="status-${index}">${index === 0 ? 'Em andamento' : 'Bloqueada'}</span>
+                    </div>
+                    <div class="equacao">
+                `;
+
+                let inputIndex = 0;
+
+                // Renderiza Reagentes
+                eq.reagentes.forEach((reagente, i) => {
+                    htmlContent += `
+                        <input type="number" min="1" class="coef-input input-q${index}" data-index="${inputIndex}" ${index !== 0 ? 'disabled' : ''}>
+                        <span>${reagente}</span>
+                    `;
+                    if (i < eq.reagentes.length - 1) {
+                        htmlContent += `<span>+</span>`;
+                    }
+                    inputIndex++;
+                });
+
+                // Seta de reação
+                htmlContent += `<span>&rarr;</span>`;
+
+                // Renderiza Produtos
+                eq.produtos.forEach((produto, i) => {
+                    htmlContent += `
+                        <input type="number" min="1" class="coef-input input-q${index}" data-index="${inputIndex}" ${index !== 0 ? 'disabled' : ''}>
+                        <span>${produto}</span>
+                    `;
+                    if (i < eq.produtos.length - 1) {
+                        htmlContent += `<span>+</span>`;
+                    }
+                    inputIndex++;
+                });
+
+                htmlContent += `
+                    </div>
+                    <div class="feedback" id="feedback-${index}"></div>
+                    <div class="controls" id="controls-${index}">
+                        ${index === 0 ? `<button onclick="verificarResposta(${index})">Verificar Balanceamento</button>` : `<div class="fase-bloqueada-msg">Conclua a questão anterior para desbloquear</div>`}
+                    </div>
+                `;
+
+                card.innerHTML = htmlContent;
+                container.appendChild(card);
+            });
+        }
+
+        function verificarResposta(index) {
+            const inputs = document.querySelectorAll(`.input-q${index}`);
+            const feedbackEl = document.getElementById(`feedback-${index}`);
+            const statusEl = document.getElementById(`status-${index}`);
+            const cardEl = document.getElementById(`card-${index}`);
+            const controlsEl = document.getElementById(`controls-${index}`);
+
+            const respostasUsuario = Array.from(inputs).map(input => parseInt(input.value, 10));
+            const respostasCorretas = equacoesData[index].resposta;
+
+            // Validação de campos vazios
+            if (respostasUsuario.some(val => isNaN(val) || val <= 0)) {
+                feedbackEl.className = "feedback error";
+                feedbackEl.innerText = "Por favor, preencha todos os quadriláteros com números inteiros maiores que zero.";
+                return;
+            }
+
+            // Checagem dos coeficientes
+            const acertou = respostasUsuario.every((val, i) => val === respostasCorretas[i]);
+
+            if (acertou) {
+                feedbackEl.className = "feedback success";
+                feedbackEl.innerText = "Excelente! A equação está perfeitamente balanceada.";
+                
+                statusEl.innerText = "Concluída";
+                cardEl.classList.remove("active");
+                cardEl.classList.add("solved");
+
+                // Desabilita os inputs da questão respondida
+                inputs.forEach(input => input.disabled = true);
+                controlsEl.innerHTML = ""; // Remove o botão de verificar
+
+                // Libera a próxima questão, se houver
+                if (index + 1 < equacoesData.length) {
+                    desbloquearProximaQuestao(index + 1);
+                } else {
+                    alert("Parabéns! Você completou todas as 10 equações químicas com sucesso!");
+                }
+            } else {
+                feedbackEl.className = "feedback error";
+                feedbackEl.innerText = "Os coeficientes inseridos não balanceiam a equação corretamente. Tente novamente pelo método das tentativas!";
+            }
+        }
+
+        function desbloquearProximaQuestao(nextIndex) {
+            const nextCard = document.getElementById(`card-${nextIndex}`);
+            const nextInputs = document.querySelectorAll(`.input-q${nextIndex}`);
+            const nextStatus = document.getElementById(`status-${nextIndex}`);
+            const nextControls = document.getElementById(`controls-${nextIndex}`);
+
+            nextCard.classList.remove("locked");
+            nextCard.classList.add("active");
+            nextStatus.innerText = "Em andamento";
+
+            nextInputs.forEach(input => input.disabled = false);
+
+            nextControls.innerHTML = `<button onclick="verificarResposta(${nextIndex})">Verificar Balanceamento</button>`;
+
+            // Rola suavemente até a nova questão liberada
+            nextCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }
+
+        // Inicializa a interface no carregamento da página
+        window.onload = renderizarQuestoes;
+    </script>
+</body>
+</html>
